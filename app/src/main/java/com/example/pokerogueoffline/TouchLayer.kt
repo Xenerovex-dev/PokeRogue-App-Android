@@ -11,6 +11,9 @@ package com.example.pokerogueoffline
  *    - Lange drücken      = Menü
  *    - Tippen mit 3 Fingern = alte Buttons ein-/ausblenden
  *
+ * Touches werden NICHT blockiert, damit antippbare Spiel-Buttons
+ * (z. B. Anmelden/Registrieren) weiter funktionieren.
+ *
  * Hinweis: Im JS kein Dollarzeichen verwenden (Kotlin-String-Template).
  */
 const val TOUCH_LAYER_JS = """
@@ -127,8 +130,6 @@ const val TOUCH_LAYER_JS = """
 
   window.addEventListener('touchstart', function (e) {
     if (isUi(e.target)) return;
-    e.preventDefault();
-    e.stopPropagation();
     var t = e.touches[0];
     if (!s) {
       s = {
@@ -145,8 +146,6 @@ const val TOUCH_LAYER_JS = """
 
   window.addEventListener('touchmove', function (e) {
     if (!s) return;
-    e.preventDefault();
-    e.stopPropagation();
     if (s.maxTouches !== 1 || s.long) return;
     var t = e.touches[0];
 
@@ -175,8 +174,6 @@ const val TOUCH_LAYER_JS = """
 
   function onEnd(e, cancelled) {
     if (!s) return;
-    e.preventDefault();
-    e.stopPropagation();
     if (e.touches.length > 0) { stopRepeat(); return; } // warten, bis alle Finger weg sind
     clearAll();
     var dur = Date.now() - s.start;
