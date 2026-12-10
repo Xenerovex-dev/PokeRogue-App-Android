@@ -1,0 +1,90 @@
+name: Spiel mit Touch-Mod bauen
+
+# Baut PokeRogue (feste Version) mit der Touch-Mod (tap-select.ts)
+# und veroeffentlicht game.zip als Release in diesem Repo.
+# Die App laedt die Spieldateien von hier.
+
+on:
+  push:
+    paths:
+      - tap-select.ts
+      - .github/workflows/game.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # PokeRogue v1.12.2.8
+  POKEROGUE_COMMIT: 915fae1ee3b3994f29e72bfd42ce7779100252f8
+
+jobs:
+  game:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dieses Repo holen
+        uses: actions/checkout@v4
+        with:
+          path: app
+
+      - name: PokeRogue-Quellcode holen
+        uses: actions/checkout@v4
+        with:
+          repository: pagefaultgames/pokerogue
+          ref: ${{ env.POKEROGUE_COMMIT }}
+          submodules: recursive
+          path: game
+
+      - name: Touch-Mod einbauen
+        working-directory: game
+        run: |
+          cp ../app/tap-select.ts src/tap-select.ts
+          sed -i 's#^import "\#app/i18n";.*#&\nimport "./tap-select";#' src/main.ts
+          sed -i 's#^enableTouchControlsOnQuadrupleTap();#// &#' src/main.ts
+          grep -q 'import "./tap-select";' src/main.ts
+          grep -q '^// enableTouchControlsOnQuadrupleTap();' src/main.ts
+          echo "Touch-Mod eingebaut"
+
+      - name: pnpm einrichten
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: game/package.json
+
+      - name: Node einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: game/pnpm-lock.yaml
+
+      - name: Abhaengigkeiten installieren
+        working-directory: game
+        run: pnpm install --frozen-lockfile
+
+      - name: Spiel bauen
+        working-directory: game
+        run: pnpm build:app
+
+      - name: Packen
+        working-directory: game/dist
+        run: |
+          echo "${POKEROGUE_COMMIT:0:7}-touch-${GITHUB_RUN_NUMBER}" > currentVersion.txt
+          zip -qr "$GITHUB_WORKSPACE/game.zip" .
+          ls -lh "$GITHUB_WORKSPACE/game.zip"
+
+      - name: Release veroeffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="game-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "$GITHUB_WORKSPACE/game.zip" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Spieldateien mit Touch-Mod (Lauf ${GITHUB_RUN_NUMBER})" \
+            --notes "PokeRogue ${POKEROGUE_COMMIT:0:7} mit Touch-Mod. In der App: Spieldateien laden / aktualisieren." \
+            --latest
+          # aeltere Spiel-Releases aufraeumen
+          OLD_TAGS=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName \
+            --jq ".[].tagName | select(startswith(\"game-\")) | select(. != \"${TAG}\")")
+          for t in $OLD_TAGS; do
+            gh release delete "$t" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+          done
