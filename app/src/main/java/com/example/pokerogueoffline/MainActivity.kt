@@ -125,6 +125,8 @@ class MainActivity : AppCompatActivity() {
         playOnlineButton = findViewById(R.id.playOnlineButton)
         startScreenLayout = findViewById(R.id.startScreenLayout)
 
+        updateButton.text = "Spieldateien mit Touch-Mod laden / aktualisieren"
+
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.useWideViewPort = true
@@ -501,8 +503,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getLatestReleaseAssetDownloadUrl(modded: Boolean): String {
-        val repoOwner = "Admiral-Billy"
-        val repoName = "pokerogue"
+        // Normale Spieldateien: eigene Version mit Touch-Mod aus diesem Repo
+        // Futaba-Build: weiterhin vom Original-Repo
+        val repoOwner = if (modded) "Admiral-Billy" else "Xenerovex-dev"
+        val repoName = if (modded) "pokerogue" else "PokeRogue-App-Android"
         val apiUrl = "https://api.github.com/repos/$repoOwner/$repoName/releases/latest"
 
         val connection = URL(apiUrl).openConnection() as HttpURLConnection
@@ -512,19 +516,15 @@ class MainActivity : AppCompatActivity() {
 
         val jsonObject = JSONObject(response)
         val assets = jsonObject.getJSONArray("assets")
-        var assetIndex: Int
-        if (modded)
-        {
-            assetIndex = 1
+        val wantedName = if (modded) "game_futaba_mod.zip" else "game.zip"
+        for (i in 0 until assets.length()) {
+            val asset = assets.getJSONObject(i)
+            if (asset.getString("name") == wantedName) {
+                return asset.getString("browser_download_url")
+            }
         }
-        else
-        {
-            assetIndex = 0
-        }
-        val gameAsset = assets.getJSONObject(assetIndex)
-        val downloadUrl = gameAsset.getString("browser_download_url")
-
-        return downloadUrl
+        // Fallback: altes Verhalten (Index)
+        return assets.getJSONObject(if (modded) 1 else 0).getString("browser_download_url")
     }
 
     private fun startLocalServer(context: Context) {

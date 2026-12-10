@@ -5,11 +5,11 @@ package com.example.pokerogueoffline
  *
  * 1. Layout: Spiel füllt den Bildschirm, zentriert, nichts abgeschnitten.
  * 2. Gestensteuerung statt eingeblendeter Buttons:
+ *    - Tippen             = Menüpunkt auswählen (Touch-Mod im Spiel), sonst A
  *    - Wischen            = Steuerkreuz (pro ~40px ein Schritt, halten = Dauerfeuer)
- *    - Tippen             = A
  *    - Tippen mit 2 Fingern = B
  *    - Lange drücken      = Menü
- *    - Tippen mit 3 Fingern = alte Buttons ein-/ausblenden
+ *    - Tippen mit 3 Fingern = Strecken (ganzer Bildschirm) an/aus
  *
  * Touches werden NICHT blockiert, damit antippbare Spiel-Buttons
  * (z. B. Anmelden/Registrieren) weiter funktionieren.
@@ -26,7 +26,8 @@ const val TOUCH_LAYER_JS = """
   css.textContent =
     'html,body{margin:0!important;padding:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#000!important;}' +
     '#app{position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;transform:none!important;display:flex!important;justify-content:center!important;}' +
-    'html.nb-hide-buttons #touchControls{display:none!important;}' +
+    '#touchControls{display:none!important;}' +
+    'html.nb-stretch #app canvas{width:100vw!important;height:100vh!important;margin:0!important;}' +
     '#nb-toast{position:fixed;left:50%;top:12px;transform:translateX(-50%);max-width:90vw;text-align:center;background:rgba(0,0,0,.78);color:#fff;font:15px sans-serif;padding:8px 14px;border-radius:10px;z-index:2147483647;pointer-events:none;opacity:0;transition:opacity .3s;}';
   (document.head || document.documentElement).appendChild(css);
 
@@ -49,16 +50,17 @@ const val TOUCH_LAYER_JS = """
     toastTimer = setTimeout(function () { toastEl.style.opacity = '0'; }, ms || 1500);
   }
 
-  // ---------- Buttons ein/aus (wird gemerkt) ----------
-  var showButtons = false;
-  try { showButtons = localStorage.getItem('nbShowButtons') === '1'; } catch (e) {}
-  function applyButtons() {
-    document.documentElement.classList.toggle('nb-hide-buttons', !showButtons);
+  // ---------- Strecken an/aus (wird gemerkt, Standard: an) ----------
+  var stretch = true;
+  try { stretch = localStorage.getItem('nbStretch') !== '0'; } catch (e) {}
+  function applyStretch() {
+    document.documentElement.classList.toggle('nb-stretch', stretch);
+    window.__nbRefit();
   }
-  applyButtons();
+  applyStretch();
 
   setTimeout(function () {
-    toast('Wischen = Steuerkreuz · Tippen = A · 2 Finger = B · Halten = Menü · 3 Finger = Buttons', 4500);
+    toast('Tippen = auswählen · Wischen = Steuerkreuz · 2 Finger = B · Halten = Menü · 3 Finger = Strecken', 5000);
   }, 1500);
 
   // ---------- Tasten simulieren ----------
@@ -101,7 +103,6 @@ const val TOUCH_LAYER_JS = """
     while (t && t !== document) {
       var n = t.nodeName;
       if (n === 'INPUT' || n === 'TEXTAREA' || n === 'SELECT' || n === 'BUTTON' || n === 'A' || t.isContentEditable) return true;
-      if (t.id === 'touchControls' && showButtons) return true;
       t = t.parentNode;
     }
     return false;
@@ -179,14 +180,16 @@ const val TOUCH_LAYER_JS = """
     var dur = Date.now() - s.start;
     if (!cancelled && !s.stepped && !s.long && !s.movedFar && dur < TAP_MS) {
       if (s.maxTouches === 1) {
-        press('A');
+        var res = 'none';
+        try { if (typeof window.__nbTap === 'function') res = window.__nbTap(s.sx, s.sy); } catch (err) { res = 'none'; }
+        if (res === 'none') press('A');
       } else if (s.maxTouches === 2) {
         press('B');
       } else {
-        showButtons = !showButtons;
-        try { localStorage.setItem('nbShowButtons', showButtons ? '1' : '0'); } catch (err) {}
-        applyButtons();
-        toast(showButtons ? 'Buttons eingeblendet' : 'Nur Gesten');
+        stretch = !stretch;
+        try { localStorage.setItem('nbStretch', stretch ? '1' : '0'); } catch (err) {}
+        applyStretch();
+        toast(stretch ? 'Ganzer Bildschirm (gestreckt)' : 'Originalformat');
       }
     }
     s = null;
