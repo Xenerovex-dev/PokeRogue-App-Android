@@ -109,6 +109,14 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        // Auch den Bereich neben der Kamera-Aussparung nutzen
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+
         webView = findViewById(R.id.webView)
         deleteButton = findViewById(R.id.deleteOfflineFilesButton)
         updateButton = findViewById(R.id.updateButton)
@@ -131,24 +139,8 @@ class MainActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                view?.evaluateJavascript(
-                    """
-            (function() {
-                var gameContainer = document.getElementById('app');
-                var webViewWidth = document.documentElement.clientWidth;
-                var webViewHeight = document.documentElement.clientHeight;
-                var gameWidth = gameContainer.offsetWidth;
-                var gameHeight = gameContainer.offsetHeight;
-                var scaleX = webViewWidth / gameWidth;
-                var scaleY = webViewHeight / gameHeight;
-                var scale = Math.min(scaleX, scaleY);
-                gameContainer.style.transform = 'scale(' + scale + ')';
-                gameContainer.style.position = 'absolute';
-                gameContainer.style.transformOrigin = 'left top';
-            })();
-            """,
-                    null
-                )
+                // Vollbild-Layout + Gestensteuerung (siehe TouchLayer.kt)
+                view?.evaluateJavascript(TOUCH_LAYER_JS, null)
                 view?.evaluateJavascript("setTimeout(() => {\n" +
                             "\t\t\tvar tncLinks = document.getElementById('tnc-links');\n" +
                             "\t\t\tif (tncLinks) {\n" +
@@ -240,23 +232,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        webView.evaluateJavascript(
-            """
-        (function() {
-            var gameContainer = document.getElementById('app');
-            var webViewWidth = document.documentElement.clientWidth;
-            var webViewHeight = document.documentElement.clientHeight;
-            var gameWidth = gameContainer.offsetWidth;
-            var gameHeight = gameContainer.offsetHeight;
-            var scaleX = webViewWidth / gameWidth;
-            var scaleY = webViewHeight / gameHeight;
-            var scale = Math.min(scaleX, scaleY);
-            gameContainer.style.transform = 'scale(' + scale + ')';
-            gameContainer.style.transformOrigin = 'left top';
-        })();
-        """,
-            null
-        )
+        webView.evaluateJavascript("window.__nbRefit && window.__nbRefit();", null)
     }
 
     private fun requestPermissions() {
